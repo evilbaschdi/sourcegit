@@ -835,58 +835,7 @@ This document shows the translation status of each locale file in the repository
 
 </details>
 
-### ![ja__JP](https://img.shields.io/badge/ja__JP-95.89%25-yellow)
-
-<details>
-<summary>Missing keys in ja_JP.axaml</summary>
-
-- Text.Apply.CommitChanges
-- Text.Apply.CommitChanges.Tip
-- Text.BranchCM.CheckoutAsWorktree
-- Text.BranchCM.Pin
-- Text.BranchCM.Unpin
-- Text.CheckoutAsWorktree
-- Text.CheckoutAsWorktree.LocalBranch
-- Text.CheckoutAsWorktree.NewBranchName
-- Text.CheckoutAsWorktree.NewBranchName.Placeholder
-- Text.CheckoutAsWorktree.RemoteBranch
-- Text.CheckoutAsWorktree.Tracking
-- Text.CheckoutAsWorktree.WorktreePath
-- Text.CheckoutAsWorktree.WorktreePath.Placeholder
-- Text.CommitDetail.Files.Tips
-- Text.DeleteBranch.DeleteAttachedWorktree
-- Text.EditApiKey
-- Text.EditApiKey.ApiKey
-- Text.EditApiKey.EnvironmentVariable
-- Text.EditApiKey.InvalidStorage
-- Text.EditApiKey.Server
-- Text.EditApiKey.Storage
-- Text.GotoLine
-- Text.GotoLine.Range
-- Text.InProgress.Am
-- Text.Preferences.General.CheckRepositoryStatusOnWelcome
-- Text.Preferences.Shell.Args.ToolTip
-- Text.Repository.FocusOnCurrentBranch
-- Text.Repository.PinnedBranches
-- Text.Repository.Search.Back
-- Text.Statistics.Commits
-- Text.Statistics.TopAuthors
-- Text.Statistics.TopAuthors.Count
-- Text.Statistics.TopAuthors.Percentage
-- Text.Statistics.TopAuthors.Tip
-- Text.TrustRepository
-- Text.TrustRepository.CommandTip
-- Text.TrustRepository.Description
-- Text.TrustRepository.Path
-- Text.TrustRepository.ScanSkipped
-- Text.Welcome.RefreshStatus
-- Text.Welcome.ToggleStatusCheck
-- Text.WorkingCopy.CollapseSidebar
-- Text.WorkingCopy.ExpandSidebar
-- Text.WorkingCopy.IssueLinks
-- Text.WorkingCopy.NoIssueLinksFound
-
-</details>
+### ![ja__JP](https://img.shields.io/badge/ja__JP-%E2%88%9A-brightgreen)
 
 ### ![ko__KR](https://img.shields.io/badge/ko__KR-89.21%25-yellow)
 
