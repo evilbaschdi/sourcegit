@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
+
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -197,6 +197,12 @@ namespace SourceGit.ViewModels
         {
             get => _check4UpdatesOnStartup;
             set => SetProperty(ref _check4UpdatesOnStartup, value);
+        }
+
+        public bool CheckRepositoryStatusOnWelcome
+        {
+            get => _checkRepositoryStatusOnWelcome;
+            set => SetProperty(ref _checkRepositoryStatusOnWelcome, value);
         }
 
         public string IgnoreUpdateTag
@@ -618,24 +624,6 @@ namespace SourceGit.ViewModels
             RemoveInvalidRepositoriesRecursive(RepositoryNodes);
         }
 
-        public void UpdateAvailableAIModels()
-        {
-            Task.Run(() =>
-            {
-                foreach (var service in OpenAIServices)
-                {
-                    try
-                    {
-                        service.FetchAvailableModels();
-                    }
-                    catch
-                    {
-                        // Ignore errors.
-                    }
-                }
-            });
-        }
-
         public void Save()
         {
             if (_isLoading || _isReadonly)
@@ -833,6 +821,7 @@ namespace SourceGit.ViewModels
         private bool _useCompactBranchNamesInGraph = true;
 
         private bool _check4UpdatesOnStartup = true;
+        private bool _checkRepositoryStatusOnWelcome = true;
         private double _lastCheckUpdateTime = 0;
         private string _ignoreUpdateTag = string.Empty;
 

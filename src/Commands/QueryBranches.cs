@@ -8,8 +8,6 @@ namespace SourceGit.Commands
     {
         private const string PREFIX_LOCAL = "refs/heads/";
         private const string PREFIX_REMOTE = "refs/remotes/";
-        private const string PREFIX_DETACHED_AT = "(HEAD detached at";
-        private const string PREFIX_DETACHED_FROM = "(HEAD detached from";
 
         public QueryBranches(string repo)
         {
@@ -71,13 +69,11 @@ namespace SourceGit.Commands
             if (refName.EndsWith("/HEAD", StringComparison.Ordinal))
                 return null;
 
-            branch.IsDetachedHead = refName.StartsWith(PREFIX_DETACHED_AT, StringComparison.Ordinal) ||
-                refName.StartsWith(PREFIX_DETACHED_FROM, StringComparison.Ordinal);
-
             if (refName.StartsWith(PREFIX_LOCAL, StringComparison.Ordinal))
             {
                 branch.Name = refName.Substring(PREFIX_LOCAL.Length);
                 branch.IsLocal = true;
+                branch.IsDetachedHead = false;
             }
             else if (refName.StartsWith(PREFIX_REMOTE, StringComparison.Ordinal))
             {
@@ -89,11 +85,13 @@ namespace SourceGit.Commands
                 branch.Remote = nameParts[0];
                 branch.Name = nameParts[1];
                 branch.IsLocal = false;
+                branch.IsDetachedHead = false;
             }
             else
             {
-                branch.Name = refName;
+                branch.Name = "HEAD";
                 branch.IsLocal = true;
+                branch.IsDetachedHead = true;
             }
 
             ulong.TryParse(parts[1], out var committerDate);

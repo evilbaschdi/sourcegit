@@ -374,24 +374,33 @@ namespace SourceGit.ViewModels
                 return;
 
             IsStaging = true;
-            _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
 
-            using var lockWatcher = _repo.LockWatcher();
-
-            var log = _repo.CreateLog("Stage");
-            var pathSpecFile = Path.GetTempFileName();
-            await using (var writer = new StreamWriter(pathSpecFile))
+            try
             {
-                foreach (var c in canStaged)
-                    await writer.WriteLineAsync(c.Path);
+                using var lockWatcher = _repo.LockWatcher();
+
+                var log = _repo.CreateLog("Stage");
+                var pathSpecFile = Path.GetTempFileName();
+                await using (var writer = new StreamWriter(pathSpecFile))
+                {
+                    foreach (var c in canStaged)
+                        await writer.WriteLineAsync(c.Path);
+                }
+
+                var succ = await new Commands.Add(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
+                File.Delete(pathSpecFile);
+                log.Complete();
+
+                if (succ)
+                {
+                    _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
+                    _repo.MarkWorkingCopyDirtyManually();
+                }
             }
-
-            await new Commands.Add(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
-            File.Delete(pathSpecFile);
-            log.Complete();
-
-            _repo.MarkWorkingCopyDirtyManually();
-            IsStaging = false;
+            finally
+            {
+                IsStaging = false;
+            }
         }
 
         public async Task UnstageChangesAsync(List<Models.Change> changes, Models.Change next)
@@ -401,36 +410,46 @@ namespace SourceGit.ViewModels
                 return;
 
             IsUnstaging = true;
-            _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
 
-            using var lockWatcher = _repo.LockWatcher();
+            try
+            {
+                using var lockWatcher = _repo.LockWatcher();
 
-            var log = _repo.CreateLog("Unstage");
-            if (_useAmend)
-            {
-                log.AppendLine("$ git update-index --index-info ");
-                await new Commands.UpdateIndexInfo(_repo.FullPath, changes).ExecAsync();
-            }
-            else
-            {
-                var pathSpecFile = Path.GetTempFileName();
-                await using (var writer = new StreamWriter(pathSpecFile))
+                var log = _repo.CreateLog("Unstage");
+                var succ = false;
+                if (_useAmend)
                 {
-                    foreach (var c in changes)
-                    {
-                        await writer.WriteLineAsync(c.Path);
-                        if (c.Index == Models.ChangeState.Renamed)
-                            await writer.WriteLineAsync(c.OriginalPath);
-                    }
+                    log.AppendLine("$ git update-index --index-info ");
+                    succ = await new Commands.UpdateIndexInfo(_repo.FullPath, changes).ExecAsync();
                 }
+                else
+                {
+                    var pathSpecFile = Path.GetTempFileName();
+                    await using (var writer = new StreamWriter(pathSpecFile))
+                    {
+                        foreach (var c in changes)
+                        {
+                            await writer.WriteLineAsync(c.Path);
+                            if (c.Index == Models.ChangeState.Renamed)
+                                await writer.WriteLineAsync(c.OriginalPath);
+                        }
+                    }
 
-                await new Commands.Reset(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
-                File.Delete(pathSpecFile);
+                    succ = await new Commands.Reset(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
+                    File.Delete(pathSpecFile);
+                }
+                log.Complete();
+
+                if (succ)
+                {
+                    _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
+                    _repo.MarkWorkingCopyDirtyManually();
+                }
             }
-            log.Complete();
-
-            _repo.MarkWorkingCopyDirtyManually();
-            IsUnstaging = false;
+            finally
+            {
+                IsUnstaging = false;
+            }
         }
 
         public async Task SaveChangesToPatchAsync(List<Models.Change> changes, bool isUnstaged, string saveTo)
@@ -799,8 +818,10 @@ namespace SourceGit.ViewModels
 
             if (File.Exists(Path.Combine(_repo.GitDir, "CHERRY_PICK_HEAD")))
                 InProgressContext = new CherryPickInProgress(_repo);
-            else if (Directory.Exists(Path.Combine(_repo.GitDir, "rebase-merge")) || Directory.Exists(Path.Combine(_repo.GitDir, "rebase-apply")))
+            else if (Directory.Exists(Path.Combine(_repo.GitDir, "rebase-merge")))
                 InProgressContext = new RebaseInProgress(_repo);
+            else if (Directory.Exists(Path.Combine(_repo.GitDir, "rebase-apply")) && File.Exists(Path.Combine(_repo.GitDir, "rebase-apply", "applying")))
+                InProgressContext = new AmInProgress(_repo);
             else if (File.Exists(Path.Combine(_repo.GitDir, "REVERT_HEAD")))
                 InProgressContext = new RevertInProgress(_repo);
             else if (File.Exists(Path.Combine(_repo.GitDir, "MERGE_HEAD")))
@@ -808,25 +829,37 @@ namespace SourceGit.ViewModels
             else
                 InProgressContext = null;
 
-            if (_inProgressContext != null && _inProgressContext.GetType() == oldType && !string.IsNullOrEmpty(_commitMessage))
-                return;
+            if (_inProgressContext == null)
+            {
+                if (Directory.Exists(Path.Combine(_repo.GitDir, "rebase-apply")))
+                    Directory.Delete(Path.Combine(_repo.GitDir, "rebase-apply"), true);
 
-            // The operation that filled the commit message ended outside SourceGit (for example, a
-            // rebase or merge finished/aborted from the terminal). Drop the stale message unless the
-            // user has edited it since it was loaded.
-            if (_inProgressContext == null && oldType != null && IsAutoLoadedCommitMessage())
-                CommitMessage = string.Empty;
+                if (oldType != null && IsAutoLoadedCommitMessage())
+                    CommitMessage = string.Empty;
+                else if (string.IsNullOrEmpty(_commitMessage))
+                    LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "MERGE_MSG"));
+
+                return;
+            }
+
+            if (_inProgressContext.GetType() == oldType && !string.IsNullOrEmpty(_commitMessage))
+                return;
 
             if (LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "MERGE_MSG")))
                 return;
 
-            if (_inProgressContext is not RebaseInProgress { } rebasing)
-                return;
-
-            if (LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "rebase-merge", "message")))
-                return;
-
-            SetAutoLoadedCommitMessage(new Commands.QueryCommitFullMessage(_repo.FullPath, rebasing.StoppedAt.SHA).GetResult());
+            if (_inProgressContext is RebaseInProgress rebasing)
+            {
+                if (!LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "rebase-merge", "message")))
+                {
+                    var message = new Commands.QueryCommitFullMessage(_repo.FullPath, rebasing.StoppedAt?.SHA ?? "HEAD").GetResult();
+                    SetAutoLoadedCommitMessage(message);
+                }
+            }
+            else if (_inProgressContext is AmInProgress applying)
+            {
+                LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "rebase-apply", "final-commit"));
+            }
         }
 
         private bool LoadCommitMessageFromFile(string file)
