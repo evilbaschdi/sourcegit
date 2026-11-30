@@ -578,7 +578,8 @@ namespace SourceGit.Views
 
         private void OnTreeKeyDown(object _, KeyEventArgs e)
         {
-            if (e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+            var cmdKey = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+            if (e.Key == Key.F && e.KeyModifiers == cmdKey)
             {
                 RaiseEvent(new RoutedEventArgs(SearchRequestedEvent));
                 e.Handled = true;
@@ -632,6 +633,25 @@ namespace SourceGit.Views
                     if (repo.CanCreatePopup())
                         repo.ShowPopup(new ViewModels.RenameBranch(repo, branch));
 
+                    e.Handled = true;
+                }
+            }
+            else if (e.Key == Key.C && e.KeyModifiers == cmdKey)
+            {
+                var selected = BranchesPresenter.SelectedItems;
+                if (selected == null)
+                    return;
+
+                var branches = new List<Models.Branch>();
+                foreach (var item in selected)
+                {
+                    if (item is ViewModels.BranchTreeNode node)
+                        CollectBranchesInNode(branches, node);
+                }
+
+                if (branches.Count == 1)
+                {
+                    var _1 = this.CopyTextAsync(branches[0].Name);
                     e.Handled = true;
                 }
             }
@@ -963,6 +983,17 @@ namespace SourceGit.Views
 
             if (!branch.IsDetachedHead)
             {
+                var pin = new MenuItem();
+                pin.Header = repo.IsBranchPinned(branch)
+                    ? App.Text("BranchCM.Unpin", branch.Name)
+                    : App.Text("BranchCM.Pin", branch.Name);
+                pin.Icon = this.CreateMenuIcon("Icons.Pin");
+                pin.Click += (_, e) =>
+                {
+                    repo.TogglePinBranch(branch);
+                    e.Handled = true;
+                };
+
                 var editDescription = new MenuItem();
                 editDescription.Header = App.Text("BranchCM.EditDescription", branch.Name);
                 editDescription.Icon = this.CreateMenuIcon("Icons.Edit");
@@ -998,6 +1029,7 @@ namespace SourceGit.Views
                 };
 
                 menu.Items.Add(new MenuItem() { Header = "-" });
+                menu.Items.Add(pin);
                 menu.Items.Add(editDescription);
                 menu.Items.Add(rename);
                 menu.Items.Add(delete);
@@ -1086,6 +1118,7 @@ namespace SourceGit.Views
             var copy = new MenuItem();
             copy.Header = App.Text("BranchCM.CopyName");
             copy.Icon = this.CreateMenuIcon("Icons.Copy");
+            copy.Tag = OperatingSystem.IsMacOS() ? "⌘+C" : "Ctrl+C";
             copy.Click += async (_, e) =>
             {
                 await this.CopyTextAsync(branch.Name);
@@ -1382,6 +1415,7 @@ namespace SourceGit.Views
             var copy = new MenuItem();
             copy.Header = App.Text("BranchCM.CopyName");
             copy.Icon = this.CreateMenuIcon("Icons.Copy");
+            copy.Tag = OperatingSystem.IsMacOS() ? "⌘+C" : "Ctrl+C";
             copy.Click += async (_, e) =>
             {
                 await this.CopyTextAsync(name);
