@@ -374,24 +374,33 @@ namespace SourceGit.ViewModels
                 return;
 
             IsStaging = true;
-            _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
 
-            using var lockWatcher = _repo.LockWatcher();
-
-            var log = _repo.CreateLog("Stage");
-            var pathSpecFile = Path.GetTempFileName();
-            await using (var writer = new StreamWriter(pathSpecFile))
+            try
             {
-                foreach (var c in canStaged)
-                    await writer.WriteLineAsync(c.Path);
+                using var lockWatcher = _repo.LockWatcher();
+
+                var log = _repo.CreateLog("Stage");
+                var pathSpecFile = Path.GetTempFileName();
+                await using (var writer = new StreamWriter(pathSpecFile))
+                {
+                    foreach (var c in canStaged)
+                        await writer.WriteLineAsync(c.Path);
+                }
+
+                var succ = await new Commands.Add(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
+                File.Delete(pathSpecFile);
+                log.Complete();
+
+                if (succ)
+                {
+                    _selectedUnstaged = new(next != null ? new List<Models.Change> { next } : null);
+                    _repo.MarkWorkingCopyDirtyManually();
+                }
             }
-
-            await new Commands.Add(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
-            File.Delete(pathSpecFile);
-            log.Complete();
-
-            _repo.MarkWorkingCopyDirtyManually();
-            IsStaging = false;
+            finally
+            {
+                IsStaging = false;
+            }
         }
 
         public async Task UnstageChangesAsync(List<Models.Change> changes, Models.Change next)
@@ -401,36 +410,46 @@ namespace SourceGit.ViewModels
                 return;
 
             IsUnstaging = true;
-            _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
 
-            using var lockWatcher = _repo.LockWatcher();
+            try
+            {
+                using var lockWatcher = _repo.LockWatcher();
 
-            var log = _repo.CreateLog("Unstage");
-            if (_useAmend)
-            {
-                log.AppendLine("$ git update-index --index-info ");
-                await new Commands.UpdateIndexInfo(_repo.FullPath, changes).ExecAsync();
-            }
-            else
-            {
-                var pathSpecFile = Path.GetTempFileName();
-                await using (var writer = new StreamWriter(pathSpecFile))
+                var log = _repo.CreateLog("Unstage");
+                var succ = false;
+                if (_useAmend)
                 {
-                    foreach (var c in changes)
-                    {
-                        await writer.WriteLineAsync(c.Path);
-                        if (c.Index == Models.ChangeState.Renamed)
-                            await writer.WriteLineAsync(c.OriginalPath);
-                    }
+                    log.AppendLine("$ git update-index --index-info ");
+                    succ = await new Commands.UpdateIndexInfo(_repo.FullPath, changes).ExecAsync();
                 }
+                else
+                {
+                    var pathSpecFile = Path.GetTempFileName();
+                    await using (var writer = new StreamWriter(pathSpecFile))
+                    {
+                        foreach (var c in changes)
+                        {
+                            await writer.WriteLineAsync(c.Path);
+                            if (c.Index == Models.ChangeState.Renamed)
+                                await writer.WriteLineAsync(c.OriginalPath);
+                        }
+                    }
 
-                await new Commands.Reset(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
-                File.Delete(pathSpecFile);
+                    succ = await new Commands.Reset(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
+                    File.Delete(pathSpecFile);
+                }
+                log.Complete();
+
+                if (succ)
+                {
+                    _selectedStaged = new(next != null ? new List<Models.Change> { next } : null);
+                    _repo.MarkWorkingCopyDirtyManually();
+                }
             }
-            log.Complete();
-
-            _repo.MarkWorkingCopyDirtyManually();
-            IsUnstaging = false;
+            finally
+            {
+                IsUnstaging = false;
+            }
         }
 
         public async Task SaveChangesToPatchAsync(List<Models.Change> changes, bool isUnstaged, string saveTo)
@@ -833,7 +852,7 @@ namespace SourceGit.ViewModels
             {
                 if (!LoadCommitMessageFromFile(Path.Combine(_repo.GitDir, "rebase-merge", "message")))
                 {
-                    var message = new Commands.QueryCommitFullMessage(_repo.FullPath, rebasing.StoppedAt.SHA).GetResult();
+                    var message = new Commands.QueryCommitFullMessage(_repo.FullPath, rebasing.StoppedAt?.SHA ?? "HEAD").GetResult();
                     SetAutoLoadedCommitMessage(message);
                 }
             }
