@@ -251,6 +251,8 @@ namespace SourceGit.Views
             _elements.Clear();
             ClearHoveredIssueLink();
 
+            const int MaxPrefixLength = 50;
+
             var subject = Subject;
             if (string.IsNullOrEmpty(subject))
             {
@@ -274,20 +276,20 @@ namespace SourceGit.Views
             else if (subject.StartsWith('['))
             {
                 var bracketIdx = subject.IndexOf(']');
-                if (bracketIdx > 1 && bracketIdx < 50 && _elements.Intersect(0, bracketIdx + 1) == null)
+                if (bracketIdx > 1 && bracketIdx < MaxPrefixLength && _elements.Intersect(0, bracketIdx + 1) == null)
                     _elements.Add(new Models.InlineElement(Models.InlineElementType.Keyword, 0, bracketIdx + 1, string.Empty));
             }
             else
             {
                 var colonIdx = subject.IndexOf(": ", StringComparison.Ordinal);
-                if (colonIdx > 0 && colonIdx < 32 && colonIdx < subject.Length - 3 && subject.IndexOf('"', 0, colonIdx) == -1 && _elements.Intersect(0, colonIdx) == null)
+                if (colonIdx > 0 && colonIdx < MaxPrefixLength && colonIdx < subject.Length - 3 && subject.IndexOf('"', 0, colonIdx) == -1 && _elements.Intersect(0, colonIdx) == null)
                 {
                     _elements.Add(new Models.InlineElement(Models.InlineElementType.Keyword, 0, colonIdx + 1, string.Empty));
                 }
                 else
                 {
                     var hyphenIdx = subject.IndexOf(" - ", StringComparison.Ordinal);
-                    if (hyphenIdx > 0 && hyphenIdx < 32 && hyphenIdx < subject.Length - 4 && subject.IndexOf('"', 0, hyphenIdx) == -1 && _elements.Intersect(0, hyphenIdx) == null)
+                    if (hyphenIdx > 0 && hyphenIdx < MaxPrefixLength && hyphenIdx < subject.Length - 4 && subject.IndexOf('"', 0, hyphenIdx) == -1 && _elements.Intersect(0, hyphenIdx) == null)
                     {
                         _elements.Add(new Models.InlineElement(Models.InlineElementType.Keyword, 0, hyphenIdx, string.Empty));
                     }
