@@ -22,6 +22,7 @@ namespace SourceGit.ViewModels
                 .PruneAsync();
 
             log.Complete();
+            _repo.MarkBranchesDirtyManually();
             return true;
         }
 

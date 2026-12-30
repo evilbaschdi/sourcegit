@@ -82,6 +82,7 @@ namespace SourceGit.ViewModels
                 .AddAsync(_worktreePath, _branchName);
 
             log.Complete();
+            _repo.MarkBranchesDirtyManually();
             return succ;
         }
 
